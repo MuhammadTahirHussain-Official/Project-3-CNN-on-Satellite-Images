@@ -126,27 +126,12 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
 .pred>*{min-width:0}
 @media(max-width:600px){.nhud{font-size:14px;padding:10px;min-height:110px}.nhud b{font-size:17px}#legend{font-size:12px}.top h3{font-size:24px}.stage{top:68px}.bar{gap:6px}.top{flex-wrap:wrap}}
 
-#net,#lab{width:min(96vw,1580px);margin-inline:calc(50% - min(48vw,790px))}
-#lab{background:#0a1424;color:#f2f7ff;border-radius:30px;padding:clamp(12px,2vw,28px);text-align:center;--card:#122139;--text:#f2f7ff;--hi:#ffd83d;scroll-margin-top:85px}
-#lab h2{font-size:clamp(24px,3vw,36px);margin:0}
-#lab p{margin:6px auto;max-width:80ch}
-#lab .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:12px auto}
-#lab .card{flex:1;min-width:min(100%,270px);max-width:540px}
-#lab button:hover{background:#26466f}
-#lab canvas{margin:auto;max-width:1420px}
-#lab .g{grid-template-columns:repeat(var(--n),clamp(38px,11vw,52px))}
-#lab small{font-size:16px}
-#lab #position{font-weight:700;color:var(--hi)}
-#lab canvas{width:100%;display:block;touch-action:pan-y;cursor:grab}
-#lab button{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:0;border-radius:10px;padding:12px 20px;cursor:pointer}
-#lab button:focus-visible{outline:3px solid var(--hi)}
-#lab .card{background:var(--card);border-radius:14px;padding:14px;border-top:6px solid var(--c)}
-#lab .g{--n:3;display:grid;grid-template-columns:repeat(var(--n),clamp(38px,11vw,52px));gap:4px;justify-content:center;margin:8px 0}
-#lab .g>*{height:52px;display:grid;place-items:center;border-radius:6px;background:#ffffff14;font-weight:700;font-size:21px;padding:0}
-#lab .card b{font-size:26px}
-#lab .g .on{background:var(--hi);color:#000}
-#lab small{display:block;font-size:17px}
-@media(max-width:640px){#lab button{font-size:14px;padding:10px}#lab .g button{padding:0}#lab .row{gap:6px}#lab{font-size:15px}}
+#net{scroll-margin-top:82px;width:min(96vw,1580px);margin-inline:calc(50% - min(48vw,790px));height:auto}
+#net .stage{position:relative;top:0;height:clamp(540px,calc(100dvh - 90px),900px)}
+#net .nhud{justify-content:center;text-align:center;align-items:center}
+#net .nhud span{font-variant-numeric:tabular-nums;white-space:pre-line}
+#net #legend{min-height:48px;align-items:center}
+@media(max-width:680px){#net .nhud{font-size:13px;line-height:1.4;min-height:106px}#net #legend{gap:2px;min-height:63px}#net #legend span{padding:2px 4px}}
 </style>
 </head>
 <body>
@@ -166,7 +151,7 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
       <p>Prism runs your image through a convolutional neural network and returns its best guesses with a confidence score for each.</p>
       <div class="row">
         <a class="btn go" href="#predict">Classify an image</a>
-        <a class="btn" href="#results">Test results</a><a class="btn" href="#lab">How it works</a>
+        <a class="btn" href="#results">Test results</a><a class="btn" href="#net">How it works</a>
       </div>
     </div>
     <div class="scene" id="scene">
@@ -183,86 +168,8 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
     </div>
   </div>
 
-  <div class="net" id="net"><div class="stage"><canvas id="nc" role="img" aria-label="Scroll to build the network and focus on its first block"></canvas><div id="legend"></div><div class="nhud"><b id="ncap">Input layer</b><span id="nhud">Keep scrolling to build the network</span></div><i class="nbar"><u id="nbar"></u></i></div></div>
+  <div class="net" id="net"><div class="stage"><canvas id="nc" role="img" aria-label="Automatic EuroSAT network and two-filter convolution animation"></canvas><div id="legend"></div><div class="nhud"><b id="ncap">Input layer</b><span id="nhud">Building the network</span></div><i class="nbar"><u id="nbar"></u></i></div></div>
 
-  <section id="lab">
-<h2>One convolution layer · two filters</h2>
-<p>Drag to rotate the blocks. Press Play or Next to move the highlighted patch. Each filter reads all three colour channels and writes one value to its own output map.</p>
-<small>Teaching example · 6 × 6 RGB input · 3 × 3 filters · stride 1 · no padding</small>
-<canvas id="c" aria-label="3D input, filter and output blocks. Drag to rotate."></canvas>
-<div id="position"></div>
-<div class="row"><button id="prior">Previous</button><button id="play">Play</button><button id="next">Next</button><button id="reset">Reset view</button></div>
-<div class="row" id="calc"></div>
-<div class="row" id="out"></div>
-<script>
-(()=>{
-const $=id=>document.querySelector('#lab #'+id),cv=$('c'),g=cv.getContext('2d');
-const IN=c=>c<3?10:0,NAMES=['Red','Green','Blue'],RGB=[[235,72,72],[46,184,92],[60,125,240]];
-const FIL=[{name:'Filter 1',note:'vertical edge',w:j=>1-j,b:-10,rgb:[255,232,60]},{name:'Filter 2',note:'brightness',w:()=>1,b:-100,rgb:[255,160,40]}];
-let k=0,yaw=-.55,pitch=.45,timer=null,last=null;
-const rc=()=>[k>>2,k%4],sum=(f,c)=>{let t=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)t+=IN(c+j)*FIL[f].w(j);return t};
-const z=(f,c)=>3*sum(f,c)+FIL[f].b,relu=v=>Math.max(0,v);
-function rot(x,y,z){const a=x*Math.cos(yaw)-z*Math.sin(yaw),b=x*Math.sin(yaw)+z*Math.cos(yaw);return[a,y*Math.cos(pitch)+b*Math.sin(pitch),b*Math.cos(pitch)-y*Math.sin(pitch)]}
-const F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
-function draw(){
-  const w=cv.clientWidth,tall=w<760,h=tall?880:560,d=devicePixelRatio||1,[R,C]=rc();
-  cv.style.height=h+'px';cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0);
-
-  g.textAlign='center';g.textBaseline='middle';
-  const P=tall?[[w/2,170],[w*.28,450],[w*.72,450],[w/2,710]]:[[w*.193,265],[w*.52,126],[w*.52,396],[w*.83,265]];
-  const ly=tall?[330,575,575,850]:[480,256,537,439];
-  [['Input 6×6×3',6,3,0],['Filter 1',3,3,1],['Filter 2',3,3,2],['Output 4×4×2',4,2,3]].forEach(([name,n,depth,t],q0)=>{
-    const [ox,oy]=P[q0];
-    // Fit the rotated bounding box above its own label.
-    const extent=q0===0?4.8:q0===3?3.1:2.65;
-    const s=Math.min(tall?Math.min(w/11.6,28):Math.min(w/23,42),
-                     (ly[q0]-oy-17)/extent, (oy-4)/extent);
-    const half=(n-1)/2,faces=[];
-    for(let l=0;l<depth;l++)for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-      const x=c-half,y=((depth-1)/2-l)*(t===3?1.8:t?1.15:1.8),zz=half-r,v=[];
-      for(let i=0;i<8;i++)v.push(rot(x+(i&4?.45:-.45),y+(i&2?.45:-.45),zz+(i&1?.45:-.45)));
-      const idx=r*4+c,val=t===0?IN(c):t<3?FIL[t-1].w(c):idx<=k?relu(z(l,c)):'';
-      const on=t===0?r>=R&&r<R+3&&c>=C&&c<C+3:t===3&&idx===k;
-      const col=t===0?RGB[l]:t<3?FIL[t-1].rgb:FIL[l].rgb;
-      F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);
-        faces.push({z:(q[0][2]+q[2][2])/2,p:q.map(p=>[ox+p[0]*s,oy-p[1]*s]),col,val,on,lit:-m[2],top:i===3})});
-    }
-    faces.sort((a,b)=>b.z-a.z);
-    for(const f of faces){
-      const base=f.on?[255,246,193]:f.col,shade=f.top?1:.55+.35*f.lit,dim=t===0&&!f.on&&!f.val?.45:1;
-      g.beginPath();f.p.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
-      g.fillStyle=`rgb(${base.map(a=>a*shade*dim|0)})`;g.fill();g.strokeStyle=f.on?'#ffdf51':'#0a1424';g.lineWidth=2;g.stroke();
-      if(f.lit>.65&&!f.top){g.font=`bold ${s*.36}px system-ui`;g.fillStyle=f.on||t?'#000':'#fff';g.fillText(f.val,(f.p[0][0]+f.p[2][0])/2,(f.p[0][1]+f.p[2][1])/2)}
-    }
-    g.fillStyle='#f2f7ff';g.font='bold '+(tall?17:21)+'px system-ui';g.fillText(name,ox,ly[q0]);
-  });
-}
-function show(){
-  const [R,C]=rc();
-  $('calc').innerHTML=FIL.map((f,i)=>{const s=sum(i,C);let cells='';for(let j=0;j<9;j++)cells+=`<div>${f.w(j%3)}</div>`;
-    return `<div class="card" style="--c:rgb(${f.rgb})">${f.name}: ${f.note}<div class="g">${cells}</div><small>1 · Multiply the patch by these weights in each channel</small><p>R ${s} + G ${s} + B ${s} = <b>${3*s}</b></p><p>2 · Add bias ${f.b}: <b>${z(i,C)}</b></p><p>3 · Apply ReLU → <b>${relu(z(i,C))}</b></p></div>`}).join('');
-  $('out').innerHTML='';
-  FIL.forEach((f,n)=>{const card=document.createElement('div');card.className='card';card.style.setProperty('--c',`rgb(${f.rgb})`);card.textContent=`Output ${n+1}, 4×4`;
-    const grid=document.createElement('div');grid.className='g';grid.style.setProperty('--n',4);
-    for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent=i<=k?relu(z(n,i%4)):'?';if(i===k)b.className='on';b.onclick=()=>{stop();k=i;show()};grid.appendChild(b)}
-    card.appendChild(grid);$('out').appendChild(card)});
-  $('position').textContent='Position '+(k+1)+' of 16 · Row '+(R+1)+' · Column '+(C+1);
-  draw();
-}
-function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
-const step=d=>{k=(k+d+16)%16;show()};
-$('next').onclick=()=>{stop();step(1)};$('prior').onclick=()=>{stop();step(-1)};
-$('play').onclick=()=>{if(timer)return stop();$('play').textContent='Pause';timer=setInterval(()=>step(1),1500)};
-$('reset').onclick=()=>{yaw=-.55;pitch=.45;draw()};
-cv.onpointerdown=e=>{last=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!last)return;yaw+=(e.clientX-last[0])*.01;pitch=Math.max(-1.55,Math.min(1.55,pitch+(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];draw()};
-cv.onpointerup=cv.onpointercancel=()=>last=null;
-new ResizeObserver(()=>{if(cv.clientWidth)draw();else stop()}).observe(cv);
-new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)stop()}).observe(cv);
-show();
-})();
-</script>
-</section>
   <div class="sec" id="how">
     <h2>From pixels to a label in four stages</h2>
     <p>Each glass layer in the model above is one of these stages. Hover a card to tilt its layer.</p>
@@ -283,7 +190,7 @@ __RESULTS__</section>
 <section class="page" id="predict">
   <div class="pred">
     <h1>Upload an image, get a prediction</h1>
-    <p>Use a square, overhead satellite image (JPG or PNG). Prism always chooses among ten EuroSAT land-cover classes. Everyday photos can produce misleading scores.</p>
+    <p>This upload uses the tuned Colab run (96.05% test accuracy). The results section shows the separate GitHub run. Use a square, overhead satellite image (JPG or PNG). Prism always chooses among ten EuroSAT land-cover classes. Everyday photos can produce misleading scores.</p>
     <div class="panel">
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose an image to classify">
         <div class="msg"><div class="ic">↑</div><b>Drop an image here</b><br><small>or click to choose · JPG, PNG up to 5 MB</small></div>
@@ -309,7 +216,7 @@ function route(h=location.hash.slice(1)){
   const r=pages.includes(h)?h:'home';
   pages.forEach(p=>document.getElementById(p).classList.toggle('on',p===r));
   document.querySelectorAll('nav a.l').forEach(a=>a.classList.toggle('on',a.dataset.r===r));
-  if(h==='lab'||h==='how'||h==='results'){document.getElementById('home').classList.add('on');document.getElementById('predict').classList.remove('on');document.getElementById(h).scrollIntoView({behavior:'smooth'});return}
+  if(h==='net'||h==='how'||h==='results'){document.getElementById('home').classList.add('on');document.getElementById('predict').classList.remove('on');document.getElementById(h).scrollIntoView({behavior:'smooth'});return}
   window.scrollTo({top:0});
 }
 document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',event=>{
@@ -336,7 +243,7 @@ scene.addEventListener('pointermove',e=>{
 });
 scene.addEventListener('pointerleave',()=>stack.style.transform='');
 
-/* ---- Scroll-driven network ---- */
+/* ---- Automatic network walkthrough ---- */
 (()=>{
 const net=document.getElementById('net'),stg=net.firstElementChild,cv=document.getElementById('nc'),g=cv.getContext('2d'),cap=document.getElementById('ncap'),hud=document.getElementById('nhud'),bar=document.getElementById('nbar');
 const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ez=t=>t*t*(3-2*t),lp=(a,b,t)=>a+(b-a)*t;
@@ -351,19 +258,70 @@ function box(cx,cy,cz,sx,sy,sz,col,a,txt){const v=[];for(let i=0;i<8;i++)v.push(
   F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);faces.push({z:(q[0][2]+q[2][2])/2,q,col,a,sh:i===3?1:.6+.3*-m[2],txt:i===3?txt:''})})}
 const sc=p=>[W/2+(p[0]-cam[0])*S,H/2-(p[1]-cam[1])*S];
 const pt=(x,y,z)=>sc(rot(x,y,z));
+const drawFilters=(()=>{
+const IN=c=>c<3?10:0,NAMES=['Red','Green','Blue'],RGB=[[235,72,72],[46,184,92],[60,125,240]];
+const FIL=[{name:'Filter 1',note:'vertical edge',w:j=>1-j,b:-10,rgb:[255,232,60]},{name:'Filter 2',note:'brightness',w:()=>1,b:-100,rgb:[255,160,40]}];
+let k=0,yaw=-.55,pitch=.45;
+const rc=()=>[k>>2,k%4],sum=(f,c)=>{let t=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)t+=IN(c+j)*FIL[f].w(j);return t};
+const z=(f,c)=>3*sum(f,c)+FIL[f].b,relu=v=>Math.max(0,v);
+function rot(x,y,z){const a=x*Math.cos(yaw)-z*Math.sin(yaw),b=x*Math.sin(yaw)+z*Math.cos(yaw);return[a,y*Math.cos(pitch)+b*Math.sin(pitch),b*Math.cos(pitch)-y*Math.sin(pitch)]}
+const F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+
+return function(w,h,open,index,phase,ink){
+  k=index;
+  const [R,C]=rc(),tall=w<620&&h>w*.75;
+  const scale=tall?Math.min(w/12,h/29):Math.min(w/24,h/14);
+  const P=tall?[[w/2,h*.17],[w*.26,h*.52],[w*.74,h*.52],[w/2,h*.82]]:
+    [[w*.19,h*.46],[w*.52,h*.20],[w*.52,h*.69],[w*.83,h*.46]];
+  const ly=tall?[h*.37,h*.65,h*.65,h*.97]:[h*.46+scale*4.4+12,h*.2+scale*2.55+12,h*.69+scale*2.55+12,h*.46+scale*3.2+12];
+  g.textAlign='center';g.textBaseline='middle';
+  [['Input 6×6×3',6,3,0],['Filter 1',3,3,1],['Filter 2',3,3,2],['Output 4×4×2',4,2,3]].forEach(([name,n,depth,t],q0)=>{
+    const [ox,oy]=P[q0];
+    g.save();g.translate(w/2,h/2);g.scale(.18+.82*open,.18+.82*open);g.translate(-w/2,-h/2);
+    g.globalAlpha=open;
+    const s=scale;
+    const half=(n-1)/2,faces=[];
+    for(let l=0;l<depth;l++)for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      const x=c-half,y=((depth-1)/2-l)*(t===3?1.8:t?1.15:1.8),zz=half-r,v=[];
+      for(let i=0;i<8;i++)v.push(rot(x+(i&4?.45:-.45),y+(i&2?.45:-.45),zz+(i&1?.45:-.45)));
+      const idx=r*4+c,val=t===0?IN(c):t<3?FIL[t-1].w(c):idx<k||idx===k&&phase>=2?relu(z(l,c)):'';
+      const on=t===0?r>=R&&r<R+3&&c>=C&&c<C+3:t===3&&idx===k&&phase>=2;
+      const col=t===0?RGB[l]:t<3?FIL[t-1].rgb:FIL[l].rgb;
+      F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);
+        faces.push({z:(q[0][2]+q[2][2])/2,p:q.map(p=>[ox+p[0]*s,oy-p[1]*s]),col,val,on,lit:-m[2],top:i===3})});
+    }
+    faces.sort((a,b)=>b.z-a.z);
+    for(const f of faces){
+      const base=f.on?[255,246,193]:f.col,shade=f.top?1:.55+.35*f.lit,dim=t===0&&!f.on&&!f.val?.45:1;
+      g.beginPath();f.p.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
+      g.fillStyle=`rgb(${base.map(a=>a*shade*dim|0)})`;g.fill();g.strokeStyle=f.on?'#ffdf51':'#0a1424';g.lineWidth=Math.max(.7,s*.045);g.stroke();
+      if(f.lit>.65&&!f.top){g.font=`bold ${s*.36}px system-ui`;g.fillStyle=f.on||t?'#000':'#fff';g.fillText(f.val,(f.p[0][0]+f.p[2][0])/2,(f.p[0][1]+f.p[2][1])/2)}
+    }
+    g.globalAlpha=cl((open-.85)/.15);g.fillStyle=ink;g.font='bold '+(tall?14:Math.max(12,Math.min(20,scale*.62)))+'px system-ui';g.fillText(name,ox,ly[q0]);g.restore();
+  });
+}
+
+})();
+let elapsed=0,previousTime=0;
 function frame(now){
-  requestAnimationFrame(frame);if(!vis)return;
+  requestAnimationFrame(frame);
+  if(!vis||document.hidden){previousTime=0;return}
+  if(previousTime)elapsed+=Math.min(100,now-previousTime);
+  previousTime=now;
   const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w||!net.offsetHeight)return;
   if(cv.width!==(w*d|0)||cv.height!==(h*d|0)){cv.width=w*d;cv.height=h*d}
   W=w;H=h;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);faces=[];
-  const r=net.getBoundingClientRect(),p=cl((72-r.top)/(net.offsetHeight-stg.offsetHeight));
-  bar.style.width=p*100+'%';
-  const b=cl(p/.48),f=ez(cl((p-.66)/.14)),mv=ez(cl((p-.8)/.2)),ao=1-f;
+  // Build, focus, expand, scan sixteen positions, collapse, then restore.
+  const time=elapsed/1000%40, ramp=(start,duration)=>ez(cl((time-start)/duration));
+  const b=cl(time/3.5),f=ramp(5,1)-ramp(36,1),mv=ramp(6,1)-ramp(35,1),ao=1-f;
+  const open=ramp(7,1)-ramp(34,1), scan=cl((time-8)/24)*16;
+  const index=Math.min(15,Math.floor(scan)),phase=Math.min(2,Math.floor((scan-index)*3));
+  bar.style.width=100*time/40+'%';
   S=Math.min(lp(w/24.7,w/10,mv),h/7.7);
   cam=rot(lp(11.25,0,mv),0,0);
   const dk=curTheme()==='dark',ink=dk?'#eef1ff':'#141a3d',inkRGB=dk?'220,230,255':'20,26,61';
   const q=i=>ez(cl((b*6.4-i)/1.3));
-  const lay=i=>{const L=CONV[i],qq=i?q(i-1):1,m=L.c.length,s2=L.d/m;let x=L.x;if(i===1)x=lp(x,-(m-1)/2*s2,mv);return{L,x,qq,m,s2,a:qq*(i===1?1:ao)}};
+  const lay=i=>{const L=CONV[i],qq=i?q(i-1):1,m=L.c.length,s2=L.d/m;let x=L.x;if(i===1)x=lp(x,-(m-1)/2*s2,mv);return{L,x,qq,m,s2,a:qq*(i===1?cl(1-2*open):ao)}};
   CONV.forEach((_,i)=>{const o=lay(i);if(o.a<.02)return;o.L.c.forEach((c,j)=>box(o.x+j*o.s2,0,0,o.s2*.72,o.L.h,o.L.h,c,.85*o.a,''))});
   faces.sort((a,b)=>b.z-a.z);
   g.lineJoin='round';
@@ -379,22 +337,30 @@ function frame(now){
       for(let i=0;i<L.k;i++){const P=pt(x,ys(L,i),0),rd=S*.24*(.6+.4*qq);g.globalAlpha=a;g.beginPath();g.arc(P[0],P[1],rd,0,7);g.fillStyle=`rgb(${L.c})`;g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2;g.stroke();g.globalAlpha=1}
       }
     prev={x,a,L}});
+  if(open>0)drawFilters(w,h,open,index,phase,ink);
   const legend=document.getElementById('legend');
-  const labels=f>.5?['Conv block 1 · 32 feature maps']:
+  const labels=open>.1?['1 · Multiply','2 · Add bias','3 · ReLU']:f>.5?['Conv block 1 · 32 feature maps']:
     [...CONV,...FC].filter((L,i)=>i===0||q(i-1)>.35).map(L=>L.n);
-  const key=labels.join('|');
+  const key=labels.join('|')+phase;
   if(legend.dataset.key!==key){
     legend.dataset.key=key;
-    legend.innerHTML=labels.map(l=>'<span>'+l+'</span>').join('');
+    legend.innerHTML=labels.map((l,i)=>'<span'+(open>.1&&i===phase?' style="background:#315cda;color:white"':'')+'>'+l+'</span>').join('');
   }
-  let c1,c2='';
-  if(p<.001){c1='Input layer';c2='Scroll to build the network'}
-  else if(p<.48){c1='Adding '+NM[Math.min(Math.floor(b*6.4),5)];c2='Each stage extracts new features'}
-  else if(p<.66){c1='EuroSAT CNN';c2='Three convolution blocks feed a classifier with ten outputs.'}
-  else {c1='Inside the first block';c2='Scroll down to move two example filters across the input.'}
+  let c1='EuroSAT CNN',c2='Three convolution blocks feed a classifier with ten outputs.';
+  if(time<3.5){c1='Building the network';c2='Adding '+NM[Math.min(Math.floor(b*6.4),5)]}
+  else if(time>=5&&time<8){c1='Inside convolution block 1';c2='Two example filters scan a 6 × 6 RGB image.'}
+  else if(time>=8&&time<32){
+    c1='Patch '+(index+1)+' of 16';
+    const col=index%4, left=col===3?0:10, right=col===0?10:0;
+    const edge=9*(left-right),light=90*(3-col);
+    c2=[`Edge · 9 × (${left} − ${right}) = ${edge}    |    Brightness · ${9*(3-col)} × 10 = ${light}`,
+        `Edge · ${edge} − 10 = ${edge-10}    |    Brightness · ${light} − 100 = ${light-100}`,
+        `Edge · max(0, ${edge-10}) = ${Math.max(0,edge-10)}    |    Brightness · max(0, ${light-100}) = ${Math.max(0,light-100)}`][phase];
+  }else if(time>=32&&time<34){c1='Two output maps';c2='Each filter produced 16 values. Together they form a 4 × 4 × 2 output.'}
+  else if(time>=34&&time<37){c1='Back to the network';c2='The example folds into the first convolution block.'}
   if(c1+c2!==last){last=c1+c2;cap.textContent=c1;hud.textContent=c2}
 }
-new IntersectionObserver(e=>vis=e[0].isIntersecting,{rootMargin:'200px'}).observe(net);
+new IntersectionObserver(([e])=>{vis=e.isIntersecting&&e.intersectionRatio>.22},{threshold:[0,.23]}).observe(net);
 requestAnimationFrame(frame);
 })();
 
