@@ -104,7 +104,7 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
 .bar i{height:12px;border-radius:9px;background:color-mix(in srgb,var(--mute) 20%,transparent);overflow:hidden}
 .bar i u{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--mint));transition:width 1s cubic-bezier(.2,.8,.2,1)}
 .err{color:var(--coral);font-weight:600}
-.net{height:700vh;margin-top:10px}
+.net{height:310vh;margin-top:10px}
 .stage{position:sticky;top:72px;height:calc(100vh - 96px);min-height:440px;border-radius:34px;overflow:hidden;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px var(--shade)}
 .stage canvas{width:100%;height:100%;display:block}
 .nhud{position:absolute;left:18px;right:18px;bottom:18px;padding:14px 22px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
@@ -125,6 +125,28 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
 .bar span,.top h3{overflow-wrap:anywhere}
 .pred>*{min-width:0}
 @media(max-width:600px){.nhud{font-size:14px;padding:10px;min-height:110px}.nhud b{font-size:17px}#legend{font-size:12px}.top h3{font-size:24px}.stage{top:68px}.bar{gap:6px}.top{flex-wrap:wrap}}
+
+#net,#lab{width:min(96vw,1580px);margin-inline:calc(50% - min(48vw,790px))}
+#lab{background:#0a1424;color:#f2f7ff;border-radius:30px;padding:clamp(12px,2vw,28px);text-align:center;--card:#122139;--text:#f2f7ff;--hi:#ffd83d;scroll-margin-top:85px}
+#lab h2{font-size:clamp(24px,3vw,36px);margin:0}
+#lab p{margin:6px auto;max-width:80ch}
+#lab .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:12px auto}
+#lab .card{flex:1;min-width:min(100%,270px);max-width:540px}
+#lab button:hover{background:#26466f}
+#lab canvas{margin:auto;max-width:1420px}
+#lab .g{grid-template-columns:repeat(var(--n),clamp(38px,11vw,52px))}
+#lab small{font-size:16px}
+#lab #position{font-weight:700;color:var(--hi)}
+#lab canvas{width:100%;display:block;touch-action:pan-y;cursor:grab}
+#lab button{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:0;border-radius:10px;padding:12px 20px;cursor:pointer}
+#lab button:focus-visible{outline:3px solid var(--hi)}
+#lab .card{background:var(--card);border-radius:14px;padding:14px;border-top:6px solid var(--c)}
+#lab .g{--n:3;display:grid;grid-template-columns:repeat(var(--n),clamp(38px,11vw,52px));gap:4px;justify-content:center;margin:8px 0}
+#lab .g>*{height:52px;display:grid;place-items:center;border-radius:6px;background:#ffffff14;font-weight:700;font-size:21px;padding:0}
+#lab .card b{font-size:26px}
+#lab .g .on{background:var(--hi);color:#000}
+#lab small{display:block;font-size:17px}
+@media(max-width:640px){#lab button{font-size:14px;padding:10px}#lab .g button{padding:0}#lab .row{gap:6px}#lab{font-size:15px}}
 </style>
 </head>
 <body>
@@ -144,7 +166,7 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
       <p>Prism runs your image through a convolutional neural network and returns its best guesses with a confidence score for each.</p>
       <div class="row">
         <a class="btn go" href="#predict">Classify an image</a>
-        <a class="btn" href="#results">Test results</a><a class="btn" href="#how">How it works</a>
+        <a class="btn" href="#results">Test results</a><a class="btn" href="#lab">How it works</a>
       </div>
     </div>
     <div class="scene" id="scene">
@@ -161,8 +183,86 @@ nav a.l:hover,nav a.l.on{color:var(--ink);background:var(--glass)}
     </div>
   </div>
 
-  <div class="net" id="net"><div class="stage"><canvas id="nc" role="img" aria-label="3D convolutional network that builds as you scroll, then opens one convolution layer into input, filters and output"></canvas><div id="legend"></div><div class="nhud"><b id="ncap">Input layer</b><span id="nhud">Keep scrolling to build the network</span></div><i class="nbar"><u id="nbar"></u></i></div></div>
+  <div class="net" id="net"><div class="stage"><canvas id="nc" role="img" aria-label="Scroll to build the network and focus on its first block"></canvas><div id="legend"></div><div class="nhud"><b id="ncap">Input layer</b><span id="nhud">Keep scrolling to build the network</span></div><i class="nbar"><u id="nbar"></u></i></div></div>
 
+  <section id="lab">
+<h2>One convolution layer · two filters</h2>
+<p>Drag to rotate the blocks. Press Play or Next to move the highlighted patch. Each filter reads all three colour channels and writes one value to its own output map.</p>
+<small>Teaching example · 6 × 6 RGB input · 3 × 3 filters · stride 1 · no padding</small>
+<canvas id="c" aria-label="3D input, filter and output blocks. Drag to rotate."></canvas>
+<div id="position"></div>
+<div class="row"><button id="prior">Previous</button><button id="play">Play</button><button id="next">Next</button><button id="reset">Reset view</button></div>
+<div class="row" id="calc"></div>
+<div class="row" id="out"></div>
+<script>
+(()=>{
+const $=id=>document.querySelector('#lab #'+id),cv=$('c'),g=cv.getContext('2d');
+const IN=c=>c<3?10:0,NAMES=['Red','Green','Blue'],RGB=[[235,72,72],[46,184,92],[60,125,240]];
+const FIL=[{name:'Filter 1',note:'vertical edge',w:j=>1-j,b:-10,rgb:[255,232,60]},{name:'Filter 2',note:'brightness',w:()=>1,b:-100,rgb:[255,160,40]}];
+let k=0,yaw=-.55,pitch=.45,timer=null,last=null;
+const rc=()=>[k>>2,k%4],sum=(f,c)=>{let t=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)t+=IN(c+j)*FIL[f].w(j);return t};
+const z=(f,c)=>3*sum(f,c)+FIL[f].b,relu=v=>Math.max(0,v);
+function rot(x,y,z){const a=x*Math.cos(yaw)-z*Math.sin(yaw),b=x*Math.sin(yaw)+z*Math.cos(yaw);return[a,y*Math.cos(pitch)+b*Math.sin(pitch),b*Math.cos(pitch)-y*Math.sin(pitch)]}
+const F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+function draw(){
+  const w=cv.clientWidth,tall=w<760,h=tall?880:560,d=devicePixelRatio||1,[R,C]=rc();
+  cv.style.height=h+'px';cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0);
+
+  g.textAlign='center';g.textBaseline='middle';
+  const P=tall?[[w/2,170],[w*.28,450],[w*.72,450],[w/2,710]]:[[w*.193,265],[w*.52,126],[w*.52,396],[w*.83,265]];
+  const ly=tall?[330,575,575,850]:[480,256,537,439];
+  [['Input 6×6×3',6,3,0],['Filter 1',3,3,1],['Filter 2',3,3,2],['Output 4×4×2',4,2,3]].forEach(([name,n,depth,t],q0)=>{
+    const [ox,oy]=P[q0];
+    // Fit the rotated bounding box above its own label.
+    const extent=q0===0?4.8:q0===3?3.1:2.65;
+    const s=Math.min(tall?Math.min(w/11.6,28):Math.min(w/23,42),
+                     (ly[q0]-oy-17)/extent, (oy-4)/extent);
+    const half=(n-1)/2,faces=[];
+    for(let l=0;l<depth;l++)for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      const x=c-half,y=((depth-1)/2-l)*(t===3?1.8:t?1.15:1.8),zz=half-r,v=[];
+      for(let i=0;i<8;i++)v.push(rot(x+(i&4?.45:-.45),y+(i&2?.45:-.45),zz+(i&1?.45:-.45)));
+      const idx=r*4+c,val=t===0?IN(c):t<3?FIL[t-1].w(c):idx<=k?relu(z(l,c)):'';
+      const on=t===0?r>=R&&r<R+3&&c>=C&&c<C+3:t===3&&idx===k;
+      const col=t===0?RGB[l]:t<3?FIL[t-1].rgb:FIL[l].rgb;
+      F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);
+        faces.push({z:(q[0][2]+q[2][2])/2,p:q.map(p=>[ox+p[0]*s,oy-p[1]*s]),col,val,on,lit:-m[2],top:i===3})});
+    }
+    faces.sort((a,b)=>b.z-a.z);
+    for(const f of faces){
+      const base=f.on?[255,246,193]:f.col,shade=f.top?1:.55+.35*f.lit,dim=t===0&&!f.on&&!f.val?.45:1;
+      g.beginPath();f.p.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
+      g.fillStyle=`rgb(${base.map(a=>a*shade*dim|0)})`;g.fill();g.strokeStyle=f.on?'#ffdf51':'#0a1424';g.lineWidth=2;g.stroke();
+      if(f.lit>.65&&!f.top){g.font=`bold ${s*.36}px system-ui`;g.fillStyle=f.on||t?'#000':'#fff';g.fillText(f.val,(f.p[0][0]+f.p[2][0])/2,(f.p[0][1]+f.p[2][1])/2)}
+    }
+    g.fillStyle='#f2f7ff';g.font='bold '+(tall?17:21)+'px system-ui';g.fillText(name,ox,ly[q0]);
+  });
+}
+function show(){
+  const [R,C]=rc();
+  $('calc').innerHTML=FIL.map((f,i)=>{const s=sum(i,C);let cells='';for(let j=0;j<9;j++)cells+=`<div>${f.w(j%3)}</div>`;
+    return `<div class="card" style="--c:rgb(${f.rgb})">${f.name}: ${f.note}<div class="g">${cells}</div><small>1 · Multiply the patch by these weights in each channel</small><p>R ${s} + G ${s} + B ${s} = <b>${3*s}</b></p><p>2 · Add bias ${f.b}: <b>${z(i,C)}</b></p><p>3 · Apply ReLU → <b>${relu(z(i,C))}</b></p></div>`}).join('');
+  $('out').innerHTML='';
+  FIL.forEach((f,n)=>{const card=document.createElement('div');card.className='card';card.style.setProperty('--c',`rgb(${f.rgb})`);card.textContent=`Output ${n+1}, 4×4`;
+    const grid=document.createElement('div');grid.className='g';grid.style.setProperty('--n',4);
+    for(let i=0;i<16;i++){const b=document.createElement('button');b.textContent=i<=k?relu(z(n,i%4)):'?';if(i===k)b.className='on';b.onclick=()=>{stop();k=i;show()};grid.appendChild(b)}
+    card.appendChild(grid);$('out').appendChild(card)});
+  $('position').textContent='Position '+(k+1)+' of 16 · Row '+(R+1)+' · Column '+(C+1);
+  draw();
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+const step=d=>{k=(k+d+16)%16;show()};
+$('next').onclick=()=>{stop();step(1)};$('prior').onclick=()=>{stop();step(-1)};
+$('play').onclick=()=>{if(timer)return stop();$('play').textContent='Pause';timer=setInterval(()=>step(1),1500)};
+$('reset').onclick=()=>{yaw=-.55;pitch=.45;draw()};
+cv.onpointerdown=e=>{last=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!last)return;yaw+=(e.clientX-last[0])*.01;pitch=Math.max(-1.55,Math.min(1.55,pitch+(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];draw()};
+cv.onpointerup=cv.onpointercancel=()=>last=null;
+new ResizeObserver(()=>{if(cv.clientWidth)draw();else stop()}).observe(cv);
+new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)stop()}).observe(cv);
+show();
+})();
+</script>
+</section>
   <div class="sec" id="how">
     <h2>From pixels to a label in four stages</h2>
     <p>Each glass layer in the model above is one of these stages. Hover a card to tilt its layer.</p>
@@ -209,7 +309,7 @@ function route(h=location.hash.slice(1)){
   const r=pages.includes(h)?h:'home';
   pages.forEach(p=>document.getElementById(p).classList.toggle('on',p===r));
   document.querySelectorAll('nav a.l').forEach(a=>a.classList.toggle('on',a.dataset.r===r));
-  if(h==='how'||h==='results'){document.getElementById('home').classList.add('on');document.getElementById('predict').classList.remove('on');document.getElementById(h).scrollIntoView({behavior:'smooth'});return}
+  if(h==='lab'||h==='how'||h==='results'){document.getElementById('home').classList.add('on');document.getElementById('predict').classList.remove('on');document.getElementById(h).scrollIntoView({behavior:'smooth'});return}
   window.scrollTo({top:0});
 }
 document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',event=>{
@@ -243,19 +343,14 @@ const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ez=t=>t*t*(3-2*t),lp=(a,b,t)=>a+
 const YW=-.32,PT=.18,F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],N=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
 const rot=(x,y,z)=>{const a=x*Math.cos(YW)-z*Math.sin(YW),b=x*Math.sin(YW)+z*Math.cos(YW);return[a,y*Math.cos(PT)+b*Math.sin(PT),b*Math.cos(PT)-y*Math.sin(PT)]};
 const C={r:[255,107,87],g:[31,207,176],b:[76,125,255],y:[255,194,61],o:[255,138,76],v:[124,92,255],w:[255,255,255]};
-/* Same numbers as the Tahir Net convolution page */
-const IN=c=>c<3?10:0,FW=[j=>1-j,()=>1],FB=[-10,-100];
-const sum=(f,c)=>{let t=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)t+=IN(c+j)*FW[f](j);return t},zz=(f,c)=>3*sum(f,c)+FB[f],relu=v=>Math.max(0,v);
 const CONV=[{x:0,d:1.2,h:5,c:[C.r,C.g,C.b],n:'Input 64×64×3'},{x:3.4,d:1.8,h:4.2,c:[C.b,C.v,C.b,C.v],n:'Conv block 1'},{x:7,d:2.4,h:3.2,c:[C.g,C.b,C.g,C.b,C.g],n:'Conv block 2'},{x:10.8,d:3,h:2.4,c:[C.o,C.y,C.o,C.y,C.o,C.y],n:'Conv block 3'}];
 const FC=[{x:15.8,k:9,n:'Flatten',c:C.b},{x:19.3,k:8,n:'Dense 256',c:C.g},{x:23,k:10,n:'Output 10',c:C.r}];
 const NM=[...CONV.slice(1),...FC].map(l=>l.n);
-let faces=[],W=0,H=0,S=1,cam=[0,0],started=null,vis=false,last='';
+let faces=[],W=0,H=0,S=1,cam=[0,0],vis=false,last='';
 function box(cx,cy,cz,sx,sy,sz,col,a,txt){const v=[];for(let i=0;i<8;i++)v.push(rot(cx+(i&4?sx:-sx)/2,cy+(i&2?sy:-sy)/2,cz+(i&1?sz:-sz)/2));
   F.forEach((f,i)=>{const m=rot(...N[i]);if(m[2]>=-.01)return;const q=f.map(j=>v[j]);faces.push({z:(q[0][2]+q[2][2])/2,q,col,a,sh:i===3?1:.6+.3*-m[2],txt:i===3?txt:''})})}
 const sc=p=>[W/2+(p[0]-cam[0])*S,H/2-(p[1]-cam[1])*S];
 const pt=(x,y,z)=>sc(rot(x,y,z));
-function cells(n,dep,cx,cy,cz,spc,u,a,cb){const h=(n-1)/2;for(let l=0;l<dep;l++)for(let r=0;r<n;r++)for(let c=0;c<n;c++){const [col,al,t]=cb(l,r,c);box(cx+(c-h)*u,cy+((dep-1)/2-l)*spc*u,cz+(h-r)*u,.9*u,.9*u,.9*u,col,a*al,l?'':t)}}
-function label(t,x,y,z,a,ink){if(a<.05)return;const p=pt(x,y,z);g.globalAlpha=a;g.fillStyle=ink;g.font=`600 ${Math.max(12,S*.34)}px Figtree,sans-serif`;g.textAlign='center';g.fillText(t,p[0],p[1]);g.globalAlpha=1}
 function frame(now){
   requestAnimationFrame(frame);if(!vis)return;
   const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w||!net.offsetHeight)return;
@@ -263,23 +358,13 @@ function frame(now){
   W=w;H=h;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);faces=[];
   const r=net.getBoundingClientRect(),p=cl((72-r.top)/(net.offsetHeight-stg.offsetHeight));
   bar.style.width=p*100+'%';
-  /* scroll phases: build .00-.28 | other layers fade .32-.40 | conv 1 to centre .40-.50 | split .52-.60 | animation (timed) | merge .78-.86 | back to place .86-.93 | layers return .90-1 */
-  const b=cl(p/.28),f=ez(cl((p-.32)/.08)),mv0=ez(cl((p-.40)/.10)),sp0=ez(cl((p-.52)/.08));
-  if(p>=.6&&started==null)started=now;if(p<.6)started=null;
-  const T=.75,t=started==null?0:(now-started)/1000,done=t>=16*T,k=started==null?-1:Math.min(15,Math.floor(t/T));
-  const mg=done?ez(cl((p-.78)/.08)):0,rt=done?ez(cl((p-.86)/.07)):0,ra=done?ez(cl((p-.90)/.10)):0;
-  const sp=sp0*(1-mg),mv=mv0*(1-rt),ao=1-f*(1-ra);
-  S=Math.min(lp(w/26,w/24,mv),h/13);cam=rot(lp(11.5,0,mv),0,0);
+  const b=cl(p/.48),f=ez(cl((p-.66)/.14)),mv=ez(cl((p-.8)/.2)),ao=1-f;
+  S=Math.min(lp(w/24.7,w/10,mv),h/7.7);
+  cam=rot(lp(11.25,0,mv),0,0);
   const dk=curTheme()==='dark',ink=dk?'#eef1ff':'#141a3d',inkRGB=dk?'220,230,255':'20,26,61';
   const q=i=>ez(cl((b*6.4-i)/1.3));
-  const lay=i=>{const L=CONV[i],qq=i?q(i-1):1,m=L.c.length,s2=L.d/m;let x=L.x;if(i===1)x=lp(x,-(m-1)/2*s2,mv);return{L,x,qq,m,s2,a:qq*(i===1?cl(1-3*sp):ao)}};
+  const lay=i=>{const L=CONV[i],qq=i?q(i-1):1,m=L.c.length,s2=L.d/m;let x=L.x;if(i===1)x=lp(x,-(m-1)/2*s2,mv);return{L,x,qq,m,s2,a:qq*(i===1?1:ao)}};
   CONV.forEach((_,i)=>{const o=lay(i);if(o.a<.02)return;o.L.c.forEach((c,j)=>box(o.x+j*o.s2,0,0,o.s2*.72,o.L.h,o.L.h,c,.85*o.a,''))});
-  if(sp>.34){
-    const kk=Math.max(k,0),R=kk>>2,Cc=kk%4,u=lp(.3,1,sp);
-    cells(6,3,-7.4,0,0,1.35,u,sp,(l,r,c)=>{const on=r>=R&&r<R+3&&c>=Cc&&c<Cc+3;return[on?C.w:[C.r,C.g,C.b][l],on||IN(c)?1:.4,IN(c)]});
-    [0,1].forEach(fl=>cells(3,3,0,fl?-2.6:2.6,0,1.15,u,sp,(l,r,c)=>[fl?C.o:C.y,1,FW[fl](c)]));
-    cells(4,2,7.4,0,0,1.35,u,sp,(l,r,c)=>{const i=r*4+c,on=i===k;return[on?C.w:l?C.o:C.y,i<=k?1:.3,i<=k?relu(zz(l,c)):'']});
-  }
   faces.sort((a,b)=>b.z-a.z);
   g.lineJoin='round';
   for(const fc of faces){const c=fc.col.map(v=>v*fc.sh|0);g.beginPath();fc.q.forEach((v,i)=>{const o=sc(v);i?g.lineTo(o[0],o[1]):g.moveTo(o[0],o[1])});g.closePath();
@@ -295,8 +380,7 @@ function frame(now){
       }
     prev={x,a,L}});
   const legend=document.getElementById('legend');
-  const labels=sp>.34?['Input · 6×6×3','Two 3×3 filters','Output · 4×4×2']:
-    f>.5&&ra<.5?['Conv block 1 · illustrative example']:
+  const labels=f>.5?['Conv block 1 · 32 feature maps']:
     [...CONV,...FC].filter((L,i)=>i===0||q(i-1)>.35).map(L=>L.n);
   const key=labels.join('|');
   if(legend.dataset.key!==key){
@@ -305,15 +389,9 @@ function frame(now){
   }
   let c1,c2='';
   if(p<.001){c1='Input layer';c2='Scroll to build the network'}
-  else if(p<.28){c1='Adding '+NM[cl(Math.floor(b*6.4),0,5)];c2='Each stage extracts new features'}
-  else if(p<.32){c1='EuroSAT CNN';c2='Conv blocks first, then dense layers that end in 10 classes'}
-  else if(p<.40&&started==null){c1='Focusing on conv block 1';c2='Every other layer fades out'}
-  else if(p<.52&&started==null){c1='Conv block 1';c2='Moving to the centre'}
-  else if(started==null){c1='Opening conv block 1';c2='It splits into input, filters and output'}
-  else if(!done){const C2=k%4;c1=`Position ${k+1} of 16`;c2=`Filter 1: \u03a3+b = ${zz(0,C2)}, ReLU ${relu(zz(0,C2))}   \u00b7   Filter 2: \u03a3+b = ${zz(1,C2)}, ReLU ${relu(zz(1,C2))}`}
-  else if(mg<1){c1=mg>0?'Closing the layer':'Convolution done';c2=mg>0?'The three parts merge back into conv block 1':'Output is 4\u00d74\u00d72: one 4\u00d74 map per filter. Keep scrolling.'}
-  else if(ra<1){c1='Back in place';c2='The other layers return'}
-  else{c1='Network complete';c2='The same step runs in every conv block'}
+  else if(p<.48){c1='Adding '+NM[Math.min(Math.floor(b*6.4),5)];c2='Each stage extracts new features'}
+  else if(p<.66){c1='EuroSAT CNN';c2='Three convolution blocks feed a classifier with ten outputs.'}
+  else {c1='Inside the first block';c2='Scroll down to move two example filters across the input.'}
   if(c1+c2!==last){last=c1+c2;cap.textContent=c1;hud.textContent=c2}
 }
 new IntersectionObserver(e=>vis=e[0].isIntersecting,{rootMargin:'200px'}).observe(net);
