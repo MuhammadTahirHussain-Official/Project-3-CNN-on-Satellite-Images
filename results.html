@@ -1,0 +1,53 @@
+<section id="results">
+<style>
+#results{padding:76px 0 0;scroll-margin-top:55px}
+#results h2{font-size:clamp(34px,5vw,64px)}
+#results h3{font-size:24px}
+#results p{max-width:76ch;color:var(--mute)}
+.charts,.scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0}
+.scores{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sheet{padding:clamp(14px,2vw,26px);border-radius:24px;background:var(--glass);border:1px solid var(--edge);box-shadow:0 12px 28px var(--shade);min-width:0}
+.scores b{display:block;font:700 clamp(24px,3vw,42px) 'Bricolage Grotesque',sans-serif;color:var(--blue)}
+.sheet svg,.sheet img{width:100%;display:block;border-radius:14px}
+.sheet table{border-collapse:collapse;width:100%;font-size:14px}
+.sheet td,.sheet th{padding:8px 3px;text-align:right;border-bottom:1px solid var(--edge)}
+.sheet :is(td,th):first-child{text-align:left}
+.sheet summary{cursor:pointer;font-weight:600}
+@media(max-width:800px){.charts{grid-template-columns:1fr}.scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<h2>How well did Prism perform?</h2>
+<p>EuroSAT · 4,050 held-out satellite images across ten land-cover classes. Precision, recall and F1 give every class equal weight.</p>
+<div class="scores" id="scores"></div>
+<h3>Learning over 20 epochs</h3>
+<p><b style="color:var(--blue)">● Training</b> &nbsp; <b style="color:var(--coral)">● Validation</b> &nbsp; A lower loss and higher accuracy are better.</p>
+<div class="charts"><div class="sheet" id="acc"></div><div class="sheet" id="loss"></div></div>
+<p>At epoch 1, training accuracy was 67.30% and validation accuracy was 78.59%. Both improved as the network learned. By epoch 20 they reached 95.28% and 95.93%. The curves show no sustained divergence typical of overfitting. The early lower scores reflect a model still learning.</p>
+<div class="charts">
+<div class="sheet"><h3>Confusion matrix</h3><p>Rows show actual classes and columns show predictions. The diagonal contains correct predictions.</p><a href="__PNG__" download="Prism-matrix.png"><img src="__PNG__" alt="Tuned EuroSAT test confusion matrix from main.ipynb"></a></div>
+<div class="sheet" style="overflow:auto"><h3>Results by class</h3><p>Precision measures how often a prediction was right. Recall measures how many true examples the model found.</p>
+<table><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr></thead><tbody id="classReport"></tbody></table></div></div>
+<details class="sheet"><summary>View exact training values</summary><div style="overflow:auto"><table><thead><tr><th>Epoch</th><th>Train loss</th><th>Train %</th><th>Validation loss</th><th>Validation %</th></tr></thead><tbody id="history"></tbody></table></div></details>
+<script>
+const report=__REPORT__;
+const names=report.rows.map(r=>r[0].replace(/([a-z])([A-Z])/g,'$1 $2'));
+document.getElementById('scores').innerHTML=report.metrics.map((v,i)=>'<div class="sheet"><b>'+v+'%</b>'+['Accuracy','Precision','Recall','F1 score'][i]+'</div>').join('');
+const rowHtml=values=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+document.getElementById('classReport').innerHTML=report.rows.map((r,i)=>rowHtml([names[i],...r.slice(1,4).map(v=>(v*100).toFixed(2)+'%'),r[4]])).join('');
+document.getElementById('history').innerHTML=report.epochs.map((r,i)=>rowHtml([i+1,...r])).join('');
+function curve(id,title,col,min,max){
+ const X=i=>48+i*410/19,Y=v=>200-(v-min)*170/(max-min);
+ let svg='<svg viewBox="0 0 480 250" fill="currentColor" font-size="14" role="img" aria-label="'+title+' by epoch">';
+ for(let i=0;i<=4;i++){
+  const v=min+(max-min)*i/4;
+  svg+='<path stroke="currentColor" opacity=".13" d="M48 '+Y(v)+'H458"/><text x="39" text-anchor="end" y="'+(Y(v)+5)+'">'+v+'</text>';
+ }
+ for(const i of [0,4,9,14,19])svg+='<text x="'+X(i)+'" y="222" text-anchor="middle">'+(i+1)+'</text>';
+ for(const j of [col,col+2]){
+  const color=j==col?'var(--blue)':'var(--coral)';
+  svg+='<polyline fill="none" stroke="'+color+'" stroke-width="3" points="'+report.epochs.map((r,i)=>X(i)+','+Y(r[j])).join(' ')+'"/>';
+  report.epochs.forEach((r,i)=>svg+='<circle r="4" fill="'+color+'" cx="'+X(i)+'" cy="'+Y(r[j])+'"><title>Epoch '+(i+1)+' · '+(j==col?'Train ':'Validation ')+r[j]+'</title></circle>');
+ }
+ document.getElementById(id).innerHTML='<h3>'+title+'</h3>'+svg+'<text x="240" y="245" text-anchor="middle">Epoch</text></svg>';
+}
+curve('acc','Accuracy (%)',1,60,100);curve('loss','Cross-entropy loss',0,0,1);
+</script></section>
